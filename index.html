@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숫자 기억력 게임</title>
+<meta name="claude:search" content="격자 칸에 흩어진 숫자를 정해진 시간 동안 보고 기억한 뒤, 숫자가 가려지면 1부터 순서대로 칸을 터치하는 기억력 게임. 3×3부터 10×10까지 레벨을 골라 10초, 5초, 2초 단계를 통과하며 점수와 걸린 시간을 기록하고 최고 기록을 저장한다. 맞추면 초록색과 딩동, 틀리면 빨간색과 삐 소리, 효과음 스타일과 진동 설정. 숫자 순서 기억, 침팬지 테스트와 비슷한 두뇌 훈련 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1d1a14);--box:light-dark(#1d1a14,#2c2820);--ink:light-dark(#1d1a14,#fff4d6);--cell:#fff4d6;--cellInk:#1d1a14;--hid:#3d382d;--ok:#1fb85a;--bad:#ef3b36;--acc:#ffd23f;--mute:#cfc5ab;--line:#3d382d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 "Gothic A1",system-ui,sans-serif;overflow-x:clip;display:flex;justify-content:center;padding:18px 14px 32px}
+main{width:min(100%,540px);display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:400 clamp(30px,8vw,44px)/1.05 Jua,"Gothic A1",sans-serif;margin:0}
+.sub{margin:2px 0 0;font-weight:500;opacity:.8}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.box{background:var(--box);border-radius:26px;padding:16px;color:var(--cell);box-shadow:0 10px 0 rgba(0,0,0,.25)}
+h2{font:400 24px/1.1 Jua,sans-serif;margin:0 0 4px;color:var(--acc)}
+.muted{color:var(--mute);font-size:14px;margin:0}
+button{font:inherit;color:inherit}
+button.big{min-height:52px;padding:0 24px;border:0;border-radius:99px;background:var(--acc);color:#1d1a14;font:400 20px Jua,sans-serif;cursor:pointer;box-shadow:0 5px 0 #b38f10}
+button.big.alt{background:var(--cell);box-shadow:0 5px 0 #a89c7d}
+button.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b38f10}
+button.ghost{min-height:44px;padding:0 16px;border:2px solid currentColor;border-radius:99px;background:transparent;font:700 14px "Gothic A1",sans-serif;cursor:pointer}
+.box button.ghost{color:var(--cell)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+
+/* 홈 */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.stat{background:var(--line);border-radius:16px;padding:10px 12px}
+.stat b{display:block;font:400 26px/1.1 Jua,sans-serif;color:var(--acc)}
+.stat span{font-size:13px;color:var(--mute)}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.lvbtn{border:0;border-radius:18px;background:var(--cell);color:#1d1a14;padding:12px 6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 4px 0 #a89c7d;min-height:96px}
+.lvbtn:active{transform:translateY(2px);box-shadow:0 2px 0 #a89c7d}
+.lvbtn .sz{font:400 26px/1 Jua,sans-serif}
+.lvbtn .mini{display:grid;gap:2px;width:28px;height:28px;margin:4px 0}
+.lvbtn .mini i{background:#1d1a14;border-radius:1px;opacity:.7}
+.lvbtn small{font-size:12px;line-height:1.3;color:#5b523f;text-align:center}
+.lvbtn.clr{background:var(--ok);color:#fff;box-shadow:0 4px 0 #11783a}
+.lvbtn.clr small{color:#eafff1}.lvbtn.clr .mini i{background:#fff}
+@media(max-width:420px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}.lvbtn{flex-direction:row;justify-content:flex-start;gap:10px;min-height:64px;padding:10px 12px;text-align:start}.lvbtn small{text-align:start}}
+
+/* 게임 */
+.hud{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
+.lv{font:400 22px Jua,sans-serif;white-space:nowrap;color:var(--acc)}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots span{white-space:nowrap;padding:4px 10px;border-radius:99px;background:var(--line);font-size:13px;color:var(--mute)}
+.dots span.on{background:var(--acc);color:#1d1a14}
+.dots span.done{background:var(--ok);color:#fff}
+.score{display:flex;gap:8px;margin-bottom:10px}
+.score div{flex:1;background:var(--line);border-radius:12px;padding:6px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;color:var(--mute)}
+.score b{font:400 20px Jua,sans-serif;color:var(--cell);white-space:nowrap}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px}
+#grid{display:grid;gap:8px;aspect-ratio:1;width:100%}
+.c{border:0;border-radius:14px;background:var(--cell);color:var(--cellInk);font:400 var(--fs,40px)/1 Jua,sans-serif;display:grid;place-items:center;cursor:pointer;transition:background .15s,transform .1s;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;padding:0}
+#grid.hide .c{background:var(--hid);color:transparent}
+#grid.hide .c:active{transform:scale(.94)}
+#grid .c.ok{background:var(--ok);color:#fff}
+#grid .c.bad{background:var(--bad);color:#fff;animation:shake .3s}
+#grid .c.miss{background:#6b5f45;color:var(--cell)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.msg{min-height:52px;text-align:center;font:400 20px/1.3 Jua,sans-serif;margin-top:12px}
+.msg small{display:block;font:500 14px "Gothic A1",sans-serif;color:var(--mute)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.result div{background:var(--line);border-radius:14px;padding:8px;text-align:center;font-size:13px;color:var(--mute)}
+.result b{display:block;font:400 22px Jua,sans-serif;color:var(--cell)}
+.new{color:var(--acc)}
+
+/* 설정 */
+dialog{border:0;border-radius:24px;padding:20px;background:var(--box);color:var(--cell);width:min(92vw,400px)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font:400 18px Jua,sans-serif;margin-bottom:8px;color:var(--acc)}
+.opt{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0;cursor:pointer}
+.opt input{width:22px;height:22px;accent-color:var(--acc);margin:0}
+.opt small{color:var(--mute)}
+.how{font-size:14px;line-height:1.6;opacity:.85;margin:0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>숫자 기억력 게임</h1><p class="sub">보고, 기억하고, 1부터 순서대로 터치!</p></div>
+  <div class="tools"><button class="ghost" id="setBtn">설정</button></div>
+</header>
+
+<section class="box" id="home">
+  <h2>레벨 선택</h2>
+  <p class="muted" id="saveNote">기록은 이 브라우저에 저장됩니다</p>
+  <div class="stats" id="stats"></div>
+  <div class="levels" id="levels"></div>
+</section>
+
+<section class="box" id="game" hidden>
+  <div class="hud"><span class="lv" id="lv"></span><div class="dots" id="dots"></div></div>
+  <div class="score">
+    <div>점수<b id="sc">0</b></div>
+    <div>시간<b id="tm">0.0초</b></div>
+    <div>실수<b id="mi">0</b></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div id="grid"></div>
+  <div class="msg" id="msg"></div>
+  <div id="extra"></div>
+  <div class="row" id="ctl"></div>
+</section>
+
+<p class="how">단계마다 숫자가 10초 → 5초 → 2초 동안 보입니다(7×7 15·8·4초, 8×8 20·10·5초, 9×9 25·12·6초, 10×10 30·15·8초). 숫자가 가려지면 1부터 순서대로 누르세요. 맞으면 +10점, 단계를 통과하면 보너스(빨리 풀수록 더 많이), 틀리면 −20점이고 같은 배치를 다시 보고 재도전합니다. 시간은 숫자가 가려진 뒤 푸는 데 걸린 시간을 재며, 틀린 시도도 레벨 총 시간에 포함됩니다.</p>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="setForm">
+    <fieldset><legend>소리</legend>
+      <label class="opt"><input type="checkbox" id="sOn"> 효과음 켜기</label>
+    </fieldset>
+    <fieldset><legend>효과음 스타일</legend>
+      <label class="opt"><input type="radio" name="sty" id="styBell" value="bell"> 클래식 벨 <small>딩동 · 삐</small></label>
+      <label class="opt"><input type="radio" name="sty" id="styBit" value="bit"> 8비트 게임 <small>뾰롱 · 뿌우</small></label>
+      <label class="opt"><input type="radio" name="sty" id="styMar" value="mar"> 마림바 <small>똑딱 · 둥</small></label>
+    </fieldset>
+    <fieldset><legend>진동</legend>
+      <label class="opt"><input type="checkbox" id="vOn"> 진동 켜기 <small>안드로이드 등 지원 기기만</small></label>
+    </fieldset>
+    <div class="row"><button class="big" value="ok">닫기</button></div>
+  </form>
+</dialog>
+
+<script>
+{
+const SIZES=[3,4,5,6,7,8,9,10];
+// 크기별 단계 시간(초): 6×6까지 10·5·2초, 7×7부터 점점 늘어남
+const TIMEMAP={3:[10,5,2],4:[10,5,2],5:[10,5,2],6:[10,5,2],7:[15,8,4],8:[20,10,5],9:[25,12,6],10:[30,15,8]};
+const timesOf=lv=>TIMEMAP[SIZES[lv]];
+const $=id=>document.getElementById(id);
+const grid=$('grid'),msg=$('msg'),ctl=$('ctl'),bar=$('bar'),extra=$('extra');
+const fmt=ms=>ms==null?'-':ms<60000?(ms/1000).toFixed(1)+'초':Math.floor(ms/60000)+'분 '+(ms%60000/1000).toFixed(0)+'초';
+
+// ---------- 저장소 (브라우저 + 계정 저장) ----------
+const LS='memgrid.v1', LSET='memgrid.settings';
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const blank=()=>({high:0,levels:{}});
+let rec=load(LS)||blank();
+let set=Object.assign({sound:true,style:'bell',vib:true},load(LSET)||{});
+let dbRef=null, writing=Promise.resolve();
+
+function merge(a,b){
+  const r={high:Math.max(a.high||0,b.high||0),levels:{}};
+  for(const k of new Set([...Object.keys(a.levels||{}),...Object.keys(b.levels||{})])){
+    const x=(a.levels||{})[k]||{},y=(b.levels||{})[k]||{},m=(p,q)=>p==null?q:q==null?p:Math.min(p,q);
+    r.levels[k]={score:Math.max(x.score||0,y.score||0),time:m(x.time,y.time),clears:Math.max(x.clears||0,y.clears||0),stages:[0,1,2].map(i=>m((x.stages||[])[i],(y.stages||[])[i]))};
+  }
+  return r;
+}
+function saveRec(){
+  store(LS,rec);
+  if(dbRef){const copy=JSON.parse(JSON.stringify(rec));writing=writing.then(()=>dbRef.set(copy)).catch(()=>{})}
+}
+(async()=>{
+  try{
+    const c=window.claude; if(!c?.use) return;
+    const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
+    if(!db||!user) return;
+    const id=await user.id(); if(!id) return;
+    const ref=db.doc(`data/users/${id}/records`);
+    const snap=await ref.get();
+    if(snap.exists) rec=merge(rec,snap.data());
+    dbRef=ref; saveRec();
+    $('saveNote').textContent='기록은 내 계정에 저장되어 다른 기기에서도 이어집니다';
+    if(view==='home') home();
+  }catch(e){}
+})();
+
+// ---------- 소리 & 진동 ----------
+let ac=null;
+function ctx(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac}
+function tone(f,t0,dur,type='sine',vol=.3,f2){
+  const a=ctx(); if(!a||!set.sound) return;
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+const SFX={
+  bell:{ok:()=>{tone(1319,0,.35,'triangle',.35);tone(1047,.16,.5,'triangle',.35)},
+        bad:()=>tone(220,0,.45,'square',.12),
+        win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.12,i===3?.6:.2,'triangle',.3))},
+  bit:{ok:()=>{tone(988,0,.07,'square',.1);tone(1319,.07,.14,'square',.1)},
+       bad:()=>tone(330,0,.4,'sawtooth',.1,90),
+       win:()=>[659,784,988,1319,1568].forEach((f,i)=>tone(f,i*.07,i===4?.35:.09,'square',.1))},
+  mar:{ok:()=>{tone(784,0,.18,'sine',.45);tone(1568,0,.08,'sine',.12);tone(1175,.1,.25,'sine',.4)},
+       bad:()=>{tone(140,0,.25,'sine',.6,90);tone(140,.18,.3,'sine',.5,80)},
+       win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.1,.35,'sine',.35))}
+};
+const VIB={ok:25,bad:[120,60,120],win:[50,40,50,40,180]};
+function fx(kind){
+  (SFX[set.style]||SFX.bell)[kind]();
+  if(set.vib)try{navigator.vibrate?.(VIB[kind])}catch(e){}
+}
+
+// ---------- 설정 창 ----------
+const dlg=$('dlg');
+$('setBtn').onclick=()=>{
+  $('sOn').checked=set.sound;$('vOn').checked=set.vib;
+  ({bell:$('styBell'),bit:$('styBit'),mar:$('styMar')}[set.style]||$('styBell')).checked=true;
+  dlg.showModal();
+};
+$('sOn').onchange=e=>{set.sound=e.target.checked;store(LSET,set);if(set.sound)fx('ok')};
+$('vOn').onchange=e=>{set.vib=e.target.checked;store(LSET,set);if(set.vib)try{navigator.vibrate?.(VIB.bad)}catch(_){}};
+$('setForm').addEventListener('change',e=>{if(e.target.name==='sty'){set.style=e.target.value;store(LSET,set);const s=set.sound;set.sound=true;(SFX[set.style]).ok();setTimeout(()=>SFX[set.style].bad(),450);set.sound=s}});
+
+// ---------- 화면 전환 ----------
+let view='home';
+let G={lv:0,st:0,score:0,mist:0,lvTime:0,stTimes:[],run:0};
+let layout=[], next=1, phase='idle', raf=0, t0=0;
+
+function home(){
+  view='home';cancelAnimationFrame(raf);
+  $('home').hidden=false;$('game').hidden=true;
+  const L=rec.levels, cleared=SIZES.filter(n=>L[n]?.clears).length;
+  const best=Math.max(0,...SIZES.map(n=>L[n]?.score||0));
+  $('stats').innerHTML=[[rec.high,'최고 연속 점수'],[best,'레벨 최고 점수'],[cleared+' / 8','클리어한 레벨']]
+    .map(([v,t])=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('');
+  $('levels').innerHTML=SIZES.map((n,i)=>{
+    const r=L[n], m=Math.min(n,5);
+    return `<button class="lvbtn ${r?.clears?'clr':''}" data-lv="${i}">
+      <span class="mini" style="grid-template-columns:repeat(${m},1fr)">${'<i></i>'.repeat(m*m)}</span>
+      <span><span class="sz">${n}×${n}</span><br><small>${r?.clears?`최고 ${r.score}점<br>${fmt(r.time)}`:`1~${n*n}<br>${TIMEMAP[n].join('·')}초`}</small></span>
+    </button>`}).join('');
+}
+$('levels').onclick=e=>{const b=e.target.closest('[data-lv]');if(!b)return;ctx();G={lv:+b.dataset.lv,st:0,score:0,mist:0,lvTime:0,stTimes:[],run:0};ready()};
+
+function hud(){
+  const n=SIZES[G.lv];
+  $('lv').textContent=`${n}×${n}`;
+  $('dots').innerHTML=timesOf(G.lv).map((t,i)=>`<span class="${i<G.st||(i===G.st&&phase==='done')?'done':i===G.st?'on':''}">${i+1}단계 ${t}초</span>`).join('');
+  $('sc').textContent=G.run+G.score;$('mi').textContent=G.mist;
+}
+function draw(){
+  const n=SIZES[G.lv];
+  grid.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  grid.style.gap=n>6?'5px':'8px';
+  grid.style.setProperty('--fs',`min(${(88/n*.45).toFixed(2)}vw,${Math.round(500/n*.45)}px)`);
+  grid.innerHTML=layout.map((v,i)=>`<button class="c" data-i="${i}" aria-label="칸 ${i+1}">${v}</button>`).join('');
+}
+const say=(a,b='')=>{msg.innerHTML=a+(b?`<small>${b}</small>`:'')};
+function buttons(list){ctl.innerHTML=list.map((b,i)=>`<button class="big ${b[2]||''}" data-b="${i}">${b[0]}</button>`).join('');ctl.onclick=e=>{const b=e.target.closest('[data-b]');if(b)list[b.dataset.b][1]()};ctl.querySelector('button')?.focus()}
+function shuffle(n){const a=Array.from({length:n},(_,i)=>i+1);for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const homeBtn=['레벨 선택','alt'];
+
+function ready(){
+  view='game';phase='idle';$('home').hidden=true;$('game').hidden=false;
+  const n=SIZES[G.lv];
+  layout=Array(n*n).fill('?');draw();grid.classList.remove('hide');
+  bar.style.width='0';$('tm').textContent=fmt(G.lvTime);extra.innerHTML='';hud();
+  say(`${G.st+1}단계 · ${timesOf(G.lv)[G.st]}초 동안 기억하세요`,`1부터 ${n*n}까지 순서대로 누르면 통과`);
+  buttons([['시작',()=>show(true)],[homeBtn[0],home,homeBtn[1]]]);
+}
+function show(fresh){
+  ctx();
+  if(fresh) layout=shuffle(SIZES[G.lv]**2);
+  next=1;phase='show';hud();draw();grid.classList.remove('hide');
+  ctl.innerHTML='';extra.innerHTML='';
+  const T=timesOf(G.lv)[G.st]*1000,s=performance.now();
+  cancelAnimationFrame(raf);
+  const tick=now=>{
+    const left=Math.max(0,T-(now-s));
+    bar.style.width=(left/T*100)+'%';say('배치를 기억하세요!',`${(left/1000).toFixed(1)}초 남음`);
+    if(left>0) raf=requestAnimationFrame(tick); else play();
+  };
+  raf=requestAnimationFrame(tick);
+}
+function play(){
+  phase='play';grid.classList.add('hide');bar.style.width='0';
+  say('1번부터 터치!');t0=performance.now();
+  const tick=()=>{if(phase!=='play')return;$('tm').textContent=fmt(G.lvTime+performance.now()-t0);raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+}
+grid.addEventListener('click',e=>{
+  const c=e.target.closest('.c'); if(!c||phase!=='play'||c.classList.contains('ok')) return;
+  const v=layout[c.dataset.i], total=layout.length;
+  if(v===next){
+    c.classList.add('ok');fx('ok');next++;G.score+=10;hud();
+    if(next>total) stageWin(); else say(`좋아요! 다음은 ${next}번`);
+  }else{
+    const spent=performance.now()-t0;G.lvTime+=spent;$('tm').textContent=fmt(G.lvTime);
+    c.classList.add('bad');fx('bad');phase='fail';G.mist++;G.score=Math.max(0,G.score-20);hud();
+    grid.querySelector(`.c[data-i="${layout.indexOf(next)}"]`)?.classList.add('miss');
+    say(`틀렸어요! ${next}번은 여기였어요 (−20점)`,'같은 배치를 다시 확인하고 도전하세요');
+    setTimeout(()=>{if(phase==='fail'){grid.classList.remove('hide');grid.querySelectorAll('.c.ok').forEach(x=>x.classList.remove('ok'))}},700);
+    buttons([['배치 다시 보고 도전',()=>show(false)],[homeBtn[0],home,homeBtn[1]]]);
+  }
+});
+function stageWin(){
+  const n=SIZES[G.lv], spent=performance.now()-t0;
+  G.lvTime+=spent;G.stTimes[G.st]=spent;
+  const bonus=100*(G.st+1)+Math.max(0,Math.round((n*n*1.5-spent/1000)*10));
+  G.score+=bonus;phase='done';fx('win');hud();$('tm').textContent=fmt(G.lvTime);
+  const r=rec.levels[n]=rec.levels[n]||{score:0,time:null,clears:0,stages:[null,null,null]};
+  const stNew=r.stages[G.st]==null||spent<r.stages[G.st];
+  if(stNew)r.stages[G.st]=spent;
+  if(G.st<timesOf(G.lv).length-1){
+    saveRec();
+    say(`${G.st+1}단계 통과! +${bonus}점 보너스`,`이번 단계 ${fmt(spent)}${stNew?' · 단계 최고 기록!':''} · 다음은 ${timesOf(G.lv)[G.st+1]}초만 보여줍니다`);
+    buttons([['다음 단계',()=>{G.st++;ready()}],[homeBtn[0],home,homeBtn[1]]]);
+    return;
+  }
+  // 레벨 클리어
+  const newScore=G.score>r.score, newTime=r.time==null||G.lvTime<r.time;
+  r.clears++;if(newScore)r.score=G.score;if(newTime)r.time=G.lvTime;
+  const runTotal=G.run+G.score, newHigh=runTotal>rec.high; if(newHigh)rec.high=runTotal;
+  saveRec();
+  say(`${n}×${n} 레벨 클리어!`,newHigh?'최고 연속 점수 경신!':'');
+  extra.innerHTML=`<div class="result">
+    <div><b class="${newScore?'new':''}">${G.score}</b>점수${newScore?' · 신기록':''}</div>
+    <div><b class="${newTime?'new':''}">${fmt(G.lvTime)}</b>걸린 시간${newTime?' · 신기록':''}</div>
+    <div><b>${G.mist}</b>실수</div></div>`;
+  const list=[];
+  if(G.lv<SIZES.length-1){const m=SIZES[G.lv+1];list.push([`다음 레벨 ${m}×${m}`,()=>{G={lv:G.lv+1,st:0,score:0,mist:0,lvTime:0,stTimes:[],run:runTotal};ready()}])}
+  list.push(['다시 하기',()=>{G={lv:G.lv,st:0,score:0,mist:0,lvTime:0,stTimes:[],run:0};ready()},'alt'],[homeBtn[0],home,homeBtn[1]]);
+  buttons(list);
+}
+
+// ---------- 새 버전 반영 시 상태 유지 ----------
+const h=window.claude?.hot;
+h?.snapshot?.(()=>({view,G}));
+const start=d=>{
+  if(d?.view==='game'&&d.G&&SIZES[d.G.lv]&&[0,1,2].includes(d.G.st)){G=d.G;ready()}else home();
+};
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
